@@ -203,6 +203,11 @@ function updatedJst(value: string) {
   return `${part("year")}/${part("month")}/${part("day")} ${part("hour")}:${part("minute")} JST`;
 }
 
+// 2026-11-30 Owner指示：当面の間、「企業を見る主な観点」と「公開ランキング」の
+// 2セクションは表示しない。再表示する場合は、この2つのフラグを true に戻す。
+const SHOW_FRAMEWORK_SECTION = false;
+const SHOW_RANKING_SECTION = false;
+
 export default function FeaturedFiveClient() {
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<ViewState>({ status: "loading" });
@@ -313,10 +318,11 @@ export default function FeaturedFiveClient() {
             企業の決算・財務・成長性・企業価値・リスクを扱う、TUTTO市場分析を公開しています。
           </p>
           <p className={styles.intro}>
-            下の順位と注目度は、保存済みの公開評価データを表示しています。
+            下の先行発掘（四半期モメンタム）と、毎日のTUTTO市場分析を表示しています。
           </p>
         </header>
 
+        {SHOW_FRAMEWORK_SECTION && (
         <section className={styles.framework} aria-labelledby="framework-heading">
           <div className={styles.sectionHeading}>
             <p className={styles.eyebrow}>TUTTO INVESTMENT RESEARCH</p>
@@ -334,7 +340,9 @@ export default function FeaturedFiveClient() {
             <li>企業価値・価格・リスク</li>
           </ul>
         </section>
+        )}
 
+        {SHOW_RANKING_SECTION && (
         <section className={styles.ranking} aria-labelledby="ranking-heading">
           <div className={styles.sectionHeading}>
             <p className={styles.eyebrow}>PUBLIC OBSERVATION</p>
@@ -389,13 +397,14 @@ export default function FeaturedFiveClient() {
             </p>
           )}
         </section>
+        )}
 
         <section className={styles.earlyDetection} aria-labelledby="early-detection-heading">
           <div className={styles.sectionHeading}>
             <p className={styles.eyebrow}>EARLY VALUE DETECTOR</p>
             <h2 id="early-detection-heading">先行発掘（四半期モメンタム）</h2>
             <p>
-              上の公開ランキング（年次決算に基づく評価）とは別の、独立した評価です。四半期決算・業績修正・事業環境の変化から、企業価値が変化し始めた兆候を検出します。このスコアは公開ランキングのスコアに加算されません。
+              四半期決算・業績修正・事業環境の変化から、企業価値が変化し始めた兆候を検出する、独立した評価です。
             </p>
           </div>
 
