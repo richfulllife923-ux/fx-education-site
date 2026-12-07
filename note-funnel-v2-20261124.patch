@@ -1,0 +1,46 @@
+diff --git a/app/blog/[slug]/page.tsx b/app/blog/[slug]/page.tsx
+index 68a0044..c236699 100644
+--- a/app/blog/[slug]/page.tsx
++++ b/app/blog/[slug]/page.tsx
+@@ -1,6 +1,6 @@
+ import Link from "next/link";
+ import { notFound } from "next/navigation";
+-import { Clock, Facebook, Link as LinkIcon, Twitter } from "lucide-react";
++import { Clock, ExternalLink, Facebook, Link as LinkIcon, Twitter } from "lucide-react";
+ import { articleJsonLd, buildMetadata, site } from "@/lib/seo";
+ import Breadcrumb from "@/components/Breadcrumb";
+ import PostCard from "@/components/PostCard";
+@@ -89,6 +89,19 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
+               <LinkIcon size={14} strokeWidth={1.8} />
+             </span>
+           </div>
++
++          <div className="card mt-10 p-5 sm:p-6" style={{ borderWidth: "1px", borderColor: "rgba(236, 72, 153, 0.62)", background: "linear-gradient(115deg, rgba(236,72,153,0.14), #182238 42%, #111827 100%)" }}>
++            <p className="eyebrow mb-0 text-pink-300">TUTTO on note</p>
++            <h2 className="mt-3 text-xl font-bold leading-tight text-text-primary sm:text-2xl">読み物はnoteでも公開しています</h2>
++            <p className="mt-3 text-sm leading-7 text-text-secondary">
++              noteでは「週足×三尊×レバレッジなし」のシンプル取引術など、忙しい人向けの読み物を公開しています。この記事とあわせてご覧ください。
++            </p>
++            <div className="mt-5">
++              <a href="https://note.com/tutto_tradinglab" target="_blank" rel="noopener noreferrer" className="main-cta cta-note whitespace-nowrap">
++                noteで読む <ExternalLink size={16} />
++              </a>
++            </div>
++          </div>
+         </div>
+ 
+         <aside>
+diff --git a/components/Footer.tsx b/components/Footer.tsx
+index 1100867..b30a04f 100644
+--- a/components/Footer.tsx
++++ b/components/Footer.tsx
+@@ -43,6 +43,9 @@ export default function Footer() {
+             <a href="/rss.xml" aria-label="RSS" className="rounded-button border border-border p-2 hover:border-primary hover:text-text-primary">
+               <Rss size={16} strokeWidth={1.8} />
+             </a>
++            <a href="https://note.com/tutto_tradinglab" target="_blank" rel="noopener noreferrer" className="rounded-button border border-pink-500/60 px-3 py-2 text-xs font-bold text-pink-300 hover:bg-pink-500/10">
++              noteで読む
++            </a>
+           </div>
+         </div>
+ 
