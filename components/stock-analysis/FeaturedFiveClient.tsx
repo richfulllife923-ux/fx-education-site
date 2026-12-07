@@ -25,13 +25,14 @@ type EarlyStock = {
   name: string;
   market: "JP" | "US";
   momentumScore: number;
+  gokScore?: number;
   dataCoverage: number;
   classification: string;
   judgment: string;
   headline: string;
   source: { label: string; url: string; publishedDate: string; period: string };
 };
-type EarlyRanking = { updatedAt: string; entries: EarlyStock[] };
+type EarlyRanking = { updatedAt: string; model: string; entries: EarlyStock[] };
 
 type EarlyViewState =
   | { status: "loading" }
@@ -60,7 +61,8 @@ const EARLY_JUDGMENT_LABELS: Record<string, string> = {
 
 function parseEarlyDetection(value: unknown): EarlyRanking {
   if (!value || typeof value !== "object") throw new Error("EARLY_DETECTION_UNAVAILABLE");
-  const doc = value as { publication_status?: unknown; generated_at?: unknown; entries?: unknown };
+  const doc = value as { publication_status?: unknown; generated_at?: unknown; model?: unknown; entries?: unknown };
+  const isGok = doc.model === "gok-selection/1";
   if (
     doc.publication_status !== "READY" ||
     typeof doc.generated_at !== "string" ||
@@ -79,6 +81,10 @@ function parseEarlyDetection(value: unknown): EarlyRanking {
     if (!item || typeof item !== "object") throw new Error("EARLY_DETECTION_UNAVAILABLE");
     const row = item as Record<string, unknown>;
     const source = row.source as Record<string, unknown> | undefined;
+    const activeScore = isGok ? row.gokScore : row.momentumScore;
+    const momentumOk =
+      row.momentumScore === undefined ||
+      (Number.isInteger(row.momentumScore) && (row.momentumScore as number) >= 0 && (row.momentumScore as number) <= 100);
     const codeOk =
       (row.market === "JP" && typeof row.code === "string" && /^[0-9]{3}[0-9A-Z]$/.test(row.code)) ||
       (row.market === "US" && typeof row.code === "string" && /^[A-Z]{1,5}(\.[A-Z])?$/.test(row.code));
@@ -89,9 +95,10 @@ function parseEarlyDetection(value: unknown): EarlyRanking {
       typeof row.name !== "string" ||
       !row.name.trim() ||
       row.name.length >= 160 ||
-      !Number.isInteger(row.momentumScore) ||
-      (row.momentumScore as number) < 0 ||
-      (row.momentumScore as number) > previousScore ||
+      !Number.isInteger(activeScore) ||
+      (activeScore as number) < 0 ||
+      (activeScore as number) > previousScore ||
+      (isGok && !momentumOk) ||
       !Number.isInteger(row.dataCoverage) ||
       (row.dataCoverage as number) < 0 ||
       (row.dataCoverage as number) > 100 ||
@@ -115,13 +122,14 @@ function parseEarlyDetection(value: unknown): EarlyRanking {
       throw new Error("EARLY_DETECTION_UNAVAILABLE");
     }
     seen.add(`${row.market}:${row.code}`);
-    previousScore = row.momentumScore as number;
+    previousScore = activeScore as number;
     return {
       rank: row.rank as number,
       code: row.code as string,
       name: row.name as string,
       market: row.market as "JP" | "US",
-      momentumScore: row.momentumScore as number,
+      momentumScore: (row.momentumScore as number) ?? 0,
+      gokScore: isGok ? (row.gokScore as number) : undefined,
       dataCoverage: row.dataCoverage as number,
       classification: row.classification as string,
       judgment: row.judgment as string,
@@ -134,7 +142,7 @@ function parseEarlyDetection(value: unknown): EarlyRanking {
       },
     };
   });
-  return { updatedAt: doc.generated_at, entries };
+  return { updatedAt: doc.generated_at, model: isGok ? "gok-selection/1" : "quarterly-momentum/1", entries };
 }
 
 function parseRanking(value: unknown): PublicRanking {
@@ -307,6 +315,7 @@ export default function FeaturedFiveClient() {
   const count = ranking?.stocks.length ?? 0;
   const isPartial = count > 0 && count < 5;
   const earlyRanking = earlyView.status === "ready" ? earlyView.ranking : null;
+  const earlyIsGok = earlyRanking?.model === "gok-selection/1";
 
   return (
     <div className={styles.page}>
@@ -318,7 +327,7 @@ export default function FeaturedFiveClient() {
             企業の決算・財務・成長性・企業価値・リスクを扱う、TUTTO市場分析を公開しています。
           </p>
           <p className={styles.intro}>
-            下の先行発掘（四半期モメンタム）と、毎日のTUTTO市場分析を表示しています。
+            下の先行発掘と、毎日のTUTTO市場分析を表示しています。
           </p>
         </header>
 
@@ -402,9 +411,11 @@ export default function FeaturedFiveClient() {
         <section className={styles.earlyDetection} aria-labelledby="early-detection-heading">
           <div className={styles.sectionHeading}>
             <p className={styles.eyebrow}>EARLY VALUE DETECTOR</p>
-            <h2 id="early-detection-heading">先行発掘（四半期モメンタム）</h2>
+            <h2 id="early-detection-heading">{earlyIsGok ? "先行発掘（GOK選考）" : "先行発掘（四半期モメンタム）"}</h2>
             <p>
-              四半期決算・業績修正・事業環境の変化から、企業価値が変化し始めた兆候を検出する、独立した評価です。
+              {earlyIsGok
+                ? "グレアムの価値・安全余裕率、清原のネットキャッシュ・実質PER、オニールの成長・需給を統合したTUTTO独自の物差し（GOK）で選考する、独立した評価です。株価需給の項目は未評価で、充足率にその分は含まれません。"
+                : "四半期決算・業績修正・事業環境の変化から、企業価値が変化し始めた兆候を検出する、独立した評価です。"}
             </p>
           </div>
 
@@ -441,8 +452,17 @@ export default function FeaturedFiveClient() {
                       （{stock.source.publishedDate.replaceAll("-", "/")}公表・{stock.source.period}）
                     </p>
                     <div className={styles.scoreBlock}>
-                      <span>モメンタム（充足率{stock.dataCoverage}%）</span>
-                      <strong>{stock.momentumScore}</strong>
+                      {earlyIsGok ? (
+                        <>
+                          <span>GOK評価（充足率{stock.dataCoverage}%）</span>
+                          <strong>{stock.gokScore}</strong>
+                        </>
+                      ) : (
+                        <>
+                          <span>モメンタム（充足率{stock.dataCoverage}%）</span>
+                          <strong>{stock.momentumScore}</strong>
+                        </>
+                      )}
                     </div>
                   </li>
                 ))}

@@ -17,6 +17,21 @@ evaluations side by side:
 | POST | `/api/stock-analysis/early-detection-submit` | Authenticated submission (`preview` / `publish`) |
 | GET | `/api/stock-analysis/early-detection` | Public read of the sealed projection |
 
+## Models
+
+The path carries one of two models per submission (Owner decisions
+2026-11-13 and 2026-12-08). A projection holds exactly one model; the
+watchlist section renders its heading and score label from the model.
+
+- `quarterly-momentum/1` — QUARTERLY MOMENTUM findings. Entries carry
+  `momentumScore` (integer 0–100, non-increasing by rank).
+- `gok-selection/1` — selection by the TUTTO integrated framework
+  "GRAHAM x O'NEIL x KIYOHARA" (GOK). Entries carry `gokScore`
+  (integer 0–100, non-increasing by rank; unscored rubric items are
+  reflected in `dataCoverage`, never guessed). `momentumScore` may be
+  present as reference data only; it never drives ordering or display
+  for this model.
+
 ## Submission format
 
 Schema `tutto-early-detection-submission/1`, model `quarterly-momentum/1`:

@@ -2,10 +2,10 @@ import type { ObservationStore } from "./public-observation";
 import {
   EARLY_DETECTION_CLAUDE_SUBMISSION_KEY,
   EARLY_DETECTION_KEY,
-  EARLY_DETECTION_MODEL,
   EARLY_DETECTION_SCHEMA,
   EARLY_DETECTION_SUBMISSION_SCHEMA,
   earlyDetectionDigest,
+  isEarlyDetectionModel,
   validEarlyEntries,
   verifyEarlyDetectionProjection,
   type EarlyDetectionProjection,
@@ -32,11 +32,11 @@ export async function buildEarlyDetectionProjection(value: unknown): Promise<Ear
   const s = value as EarlyDetectionSubmission;
   if (
     !s || typeof s !== "object" ||
-    s.schema !== EARLY_DETECTION_SUBMISSION_SCHEMA || s.model !== EARLY_DETECTION_MODEL ||
+    s.schema !== EARLY_DETECTION_SUBMISSION_SCHEMA || !isEarlyDetectionModel(s.model) ||
     !timestamp(s.updated_at) || !timestamp(s.data_observed_at) ||
     Date.parse(s.data_observed_at) > Date.parse(s.updated_at) ||
     typeof s.entries_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(s.entries_sha256) ||
-    !validEarlyEntries(s.entries, s.data_observed_at) ||
+    !validEarlyEntries(s.entries, s.data_observed_at, s.model) ||
     (await earlyDetectionDigest(s.entries)) !== s.entries_sha256
   ) {
     throw Error("EARLY_DETECTION_INPUT_INVALID");
@@ -44,7 +44,7 @@ export async function buildEarlyDetectionProjection(value: unknown): Promise<Ear
   const projection: EarlyDetectionProjection = {
     schema: EARLY_DETECTION_SCHEMA,
     mode: "EARLY_DETECTION",
-    model: EARLY_DETECTION_MODEL,
+    model: s.model,
     run_id: `early-${s.entries_sha256.slice(0, 24)}`,
     generated_at: s.updated_at,
     data_observed_at: s.data_observed_at,

@@ -12,6 +12,18 @@
 export const EARLY_DETECTION_SCHEMA = "tutto-early-detection/1" as const;
 export const EARLY_DETECTION_SUBMISSION_SCHEMA = "tutto-early-detection-submission/1" as const;
 export const EARLY_DETECTION_MODEL = "quarterly-momentum/1" as const;
+/**
+ * GOK selection model (Owner decision, 2026-12-08): the same parallel
+ * display path, but the entries are selected and ordered by the TUTTO
+ * integrated framework "GRAHAM x O'NEIL x KIYOHARA" evaluation (gokScore)
+ * instead of the QUARTERLY MOMENTUM score. The two models never mix:
+ * a projection carries exactly one model, and its ordering rule applies
+ * to that model's score only.
+ */
+export const EARLY_DETECTION_GOK_MODEL = "gok-selection/1" as const;
+export type EarlyDetectionModel = typeof EARLY_DETECTION_MODEL | typeof EARLY_DETECTION_GOK_MODEL;
+export const isEarlyDetectionModel = (x: unknown): x is EarlyDetectionModel =>
+  x === EARLY_DETECTION_MODEL || x === EARLY_DETECTION_GOK_MODEL;
 export const EARLY_DETECTION_KEY = "early-detection-public";
 export const EARLY_DETECTION_CLAUDE_SUBMISSION_KEY = "early-detection-submission-Muse";
 
@@ -41,8 +53,14 @@ export type EarlyDetectionEntry = {
   code: string;
   name: string;
   market: "JP" | "US";
-  /** QUARTERLY MOMENTUM score, integer 0..100. Independent of CORE VALUE. */
+  /** QUARTERLY MOMENTUM score, integer 0..100. Independent of CORE VALUE.
+   *  Required for the quarterly-momentum model; for the GOK model it is
+   *  optional reference data and never drives ordering or display. */
   momentumScore: number;
+  /** GOK evaluation score (TUTTO provisional 100-point rubric; items that
+   *  could not be scored from primary data stay unscored and are reflected
+   *  in dataCoverage), integer 0..100. Required for the gok-selection model. */
+  gokScore?: number;
   /** Share of the rubric that could be scored from available data, 0..100. */
   dataCoverage: number;
   classification: EarlyClassification;
@@ -53,7 +71,7 @@ export type EarlyDetectionEntry = {
 
 export type EarlyDetectionSubmission = {
   schema: typeof EARLY_DETECTION_SUBMISSION_SCHEMA;
-  model: typeof EARLY_DETECTION_MODEL;
+  model: EarlyDetectionModel;
   updated_at: string;
   data_observed_at: string;
   entries: EarlyDetectionEntry[];
@@ -63,7 +81,7 @@ export type EarlyDetectionSubmission = {
 export type EarlyDetectionProjection = {
   schema: typeof EARLY_DETECTION_SCHEMA;
   mode: "EARLY_DETECTION";
-  model: typeof EARLY_DETECTION_MODEL;
+  model: EarlyDetectionModel;
   run_id: string;
   generated_at: string;
   data_observed_at: string;
@@ -81,8 +99,13 @@ const dateOnly = (x: unknown): x is string =>
 const text = (x: unknown, max: number): x is string =>
   typeof x === "string" && x.trim().length > 0 && x.length <= max;
 
-export function validEarlyEntries(entries: unknown, dataObservedAt: string): entries is EarlyDetectionEntry[] {
+export function validEarlyEntries(
+  entries: unknown,
+  dataObservedAt: string,
+  model: EarlyDetectionModel = EARLY_DETECTION_MODEL,
+): entries is EarlyDetectionEntry[] {
   if (!Array.isArray(entries) || entries.length < 1 || entries.length > 10) return false;
+  const isGok = model === EARLY_DETECTION_GOK_MODEL;
   const seen = new Set<string>();
   return entries.every((entry, i) => {
     if (!entry || typeof entry !== "object") return false;
@@ -94,10 +117,20 @@ export function validEarlyEntries(entries: unknown, dataObservedAt: string): ent
       ? /^[0-9]{3}[0-9A-Z]$/.test(e.code ?? "")
       : e.market === "US" && /^[A-Z]{1,5}(\.[A-Z])?$/.test(e.code ?? "");
     const source = e.source as EarlyDetectionSource | undefined;
+    const prev = entries[i - 1] as EarlyDetectionEntry | undefined;
+    // Ordering follows the active model's score only. For the GOK model the
+    // momentum score is optional reference data and is range-checked when
+    // present, but never constrains rank order.
+    const scoreOk = isGok
+      ? Number.isInteger(e.gokScore) && (e.gokScore as number) >= 0 && (e.gokScore as number) <= 100 &&
+        (i === 0 || (prev?.gokScore as number) >= (e.gokScore as number)) &&
+        (e.momentumScore === undefined ||
+          (Number.isInteger(e.momentumScore) && e.momentumScore >= 0 && e.momentumScore <= 100))
+      : Number.isInteger(e.momentumScore) && e.momentumScore >= 0 && e.momentumScore <= 100 &&
+        (i === 0 || (prev as EarlyDetectionEntry).momentumScore >= e.momentumScore);
     return e.rank === i + 1 && codeOk &&
       text(e.name, 160) && text(e.headline, 300) &&
-      Number.isInteger(e.momentumScore) && e.momentumScore >= 0 && e.momentumScore <= 100 &&
-      (i === 0 || entries[i - 1].momentumScore >= e.momentumScore) &&
+      scoreOk &&
       Number.isInteger(e.dataCoverage) && e.dataCoverage >= 0 && e.dataCoverage <= 100 &&
       (EARLY_CLASSIFICATIONS as readonly string[]).includes(e.classification) &&
       (EARLY_JUDGMENTS as readonly string[]).includes(e.judgment) &&
@@ -115,14 +148,14 @@ export async function earlyDetectionDigest(value: unknown): Promise<string> {
 export function isEarlyDetectionProjection(x: unknown): x is EarlyDetectionProjection {
   if (!x || typeof x !== "object") return false;
   const p = x as EarlyDetectionProjection;
-  return p.schema === EARLY_DETECTION_SCHEMA && p.mode === "EARLY_DETECTION" && p.model === EARLY_DETECTION_MODEL &&
+  return p.schema === EARLY_DETECTION_SCHEMA && p.mode === "EARLY_DETECTION" && isEarlyDetectionModel(p.model) &&
     p.publication_status === "READY" &&
     typeof p.run_id === "string" && /^early-[a-f0-9]{24}$/.test(p.run_id) &&
     timestamp(p.generated_at) && timestamp(p.data_observed_at) &&
     Date.parse(p.data_observed_at) <= Date.parse(p.generated_at) &&
     !!p.integrity && hashPattern.test(p.integrity.entries_sha256) && hashPattern.test(p.projection_sha256) &&
     p.run_id === `early-${p.integrity.entries_sha256.slice(0, 24)}` &&
-    validEarlyEntries(p.entries, p.data_observed_at);
+    validEarlyEntries(p.entries, p.data_observed_at, p.model);
 }
 
 export async function verifyEarlyDetectionProjection(value: unknown): Promise<EarlyDetectionProjection> {
