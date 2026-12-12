@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Building2, ExternalLink, FlaskConical, LineChart,
 import { buildMetadata } from "@/lib/seo";
 import SectionHeading from "@/components/SectionHeading";
 import NumericHeroParticles from "@/components/NumericHeroParticles";
+import TopVideo from "@/components/TopVideo";
 
 export const metadata = buildMetadata({
   title: "TUTTO",
@@ -82,6 +83,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <TopVideo />
 
       <section className="container-page py-8 sm:py-10">
         <div className="card p-5 sm:p-7" style={{ borderWidth: "1px", borderColor: "rgba(16, 185, 129, 0.62)", background: "linear-gradient(115deg, rgba(16,185,129,0.14), #182238 42%, #111827 100%)", boxShadow: "0 16px 44px -28px rgba(16, 185, 129, 0.36)" }}>
