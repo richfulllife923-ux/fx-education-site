@@ -277,6 +277,14 @@ export default function IndicatorPage() {
           <p>
             納得できたときに、ロットや資金管理、リスクを自分で考えてから行動する。
           </p>
+          <p className="font-semibold text-yellow-300">
+            昨今、巷でも、証券会社やGMOなどでも証券口座リスクが高まっています。
+            汎用AIエージェント・サービスに、証券口座のログイン情報や取引権限を直接登録して
+            自動EA（自動売買）を動かすのは、非常にリスクが高いです。
+          </p>
+          <p className="font-bold text-yellow-300">
+            なのでTUTTOはEAを取り入れません。
+          </p>
         </div>
         <div className="mt-8 max-w-3xl border-t border-border pt-6">
           <h3 className="text-xl font-bold text-text-primary">TUTTO <span className="text-primary">+</span> Human</h3>
